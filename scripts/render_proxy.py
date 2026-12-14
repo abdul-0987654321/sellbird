@@ -10,7 +10,9 @@ Sellbird's Bearer token authentication intact.
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
+import logging
 import os
 from urllib.parse import urlparse
 
@@ -21,10 +23,13 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
+logger = logging.getLogger("sellbird.render_proxy")
+
 TARGET_HOST = "127.0.0.1"
 TARGET_PORT = int(os.environ.get("DASHBOARD_INTERNAL_PORT", "5555"))
 TARGET_BASE = f"http://{TARGET_HOST}:{TARGET_PORT}"
 TARGET_AUTHORITY = f"{TARGET_HOST}:{TARGET_PORT}"
+SELF_PING_INTERVAL_SECONDS = int(os.environ.get("SELF_PING_INTERVAL_SECONDS", "240"))
 
 _HOP_BY_HOP = frozenset({
     "connection",
@@ -94,11 +99,50 @@ async def _proxy(request: Request) -> Response:
     )
 
 
+def _resolve_self_ping_url() -> str:
+    """Resolve the public Render URL to ping every 4 minutes."""
+    if os.environ.get("SELF_PING_ENABLED", "true").strip().lower() in ("0", "false", "no", "off"):
+        return ""
+    explicit = os.environ.get("SELF_PING_URL", "").strip()
+    if explicit:
+        return explicit
+    external_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip()
+    if external_url:
+        return external_url.rstrip("/") + "/"
+    hostname = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    if hostname:
+        return f"https://{hostname}/"
+    return ""
+
+
+async def _self_ping_loop(url: str, interval_seconds: int = SELF_PING_INTERVAL_SECONDS) -> None:
+    """Ping the public Render URL periodically to help avoid 15-minute idle sleep."""
+    logger.info("Self-ping enabled every %ss -> %s", interval_seconds, url)
+    async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as ping_client:
+        while True:
+            await asyncio.sleep(interval_seconds)
+            try:
+                resp = await ping_client.get(url)
+                logger.info("Self-ping %s -> HTTP %s", url, resp.status_code)
+            except Exception as exc:
+                logger.warning("Self-ping failed for %s: %s", url, exc)
+
+
 @asynccontextmanager
 async def _lifespan(_app):
+    ping_task: asyncio.Task | None = None
+    ping_url = _resolve_self_ping_url()
+    if ping_url and SELF_PING_INTERVAL_SECONDS > 0:
+        ping_task = asyncio.create_task(_self_ping_loop(ping_url, SELF_PING_INTERVAL_SECONDS))
     try:
         yield
     finally:
+        if ping_task is not None:
+            ping_task.cancel()
+            try:
+                await ping_task
+            except asyncio.CancelledError:
+                pass
         await _client.aclose()
 
 
@@ -109,6 +153,7 @@ app = Starlette(
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="[render_proxy] %(message)s")
     listen_host = os.environ.get("RENDER_PROXY_HOST", "0.0.0.0")
     listen_port = int(os.environ.get("PORT", "10000"))
     uvicorn.run(
