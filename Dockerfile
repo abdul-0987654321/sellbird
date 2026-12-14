@@ -7,9 +7,9 @@ ENV PYTHONUNBUFFERED=1 \
     SELLBIRD_HOME=/var/data/sellbird
 
 # System deps, gosu (for dropping privileges after chowning the Render disk),
-# and Node.js 22 LTS for the Claude Code CLI.
+# libatomic1 (needed by Playwright's bundled driver), and Node.js 22 LTS.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl ca-certificates gnupg gosu \
+    curl ca-certificates gnupg gosu libatomic1 \
     && mkdir -p /etc/apt/keyrings \
     && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
        | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
@@ -26,6 +26,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir setuptools \
     && pip install --no-cache-dir -r requirements.txt \
+    && apt-get update \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* /root/.cache
 
