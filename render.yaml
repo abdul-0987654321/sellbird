@@ -1,0 +1,55 @@
+services:
+  - type: web
+    name: sellbird
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    disk:
+      name: sellbird-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: SELLBIRD_HOME
+        value: /var/data/sellbird
+      - key: RENDER_DISK_PATH
+        value: /var/data
+      - key: DASHBOARD_INTERNAL_PORT
+        value: "5555"
+      # Email provider — fill ONE option in Render's Environment tab:
+      # Option A: Gmail / Google Workspace OAuth
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      # Option B: SMTP + IMAP
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: IMAP_HOST
+        sync: false
+      - key: IMAP_PORT
+        value: "993"
+      - key: IMAP_USERNAME
+        sync: false
+      - key: IMAP_PASSWORD
+        sync: false
+      # Email verification (recommended so addresses don't stay 'guess')
+      - key: REOON_API_KEY
+        sync: false
+      - key: ZEROBOUNCE_API_KEY
+        sync: false
+      - key: HUNTER_API_KEY
+        sync: false
+      # Optional discovery / search keys
+      - key: SERPER_API_KEY
+        sync: false
+      - key: DATAFORSEO_LOGIN
+        sync: false
+      - key: DATAFORSEO_PASSWORD
+        sync: false

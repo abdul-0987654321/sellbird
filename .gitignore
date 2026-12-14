@@ -1,10 +1,22 @@
 # Environment
 .env
 *.env
+.env.*
+!.env.example
 
-# Data
+# Data, databases, logs & OAuth secrets
 data/
+logs/
 *.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+gmail_token.json
+m365_token.json
+client_secret*.json
+credentials*.json
 
 # Python
 __pycache__/
@@ -40,6 +52,8 @@ Thumbs.db
 
 # Claude
 .claude/
+.claude.json
+.claude.json.*
 
 # Internal context (not for public repo)
 .context.md

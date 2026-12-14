@@ -2,8 +2,13 @@
 # credentials, Git history, environments, or browser artifacts to the builder.
 **
 !Dockerfile
+!pyproject.toml
 !requirements.txt
+!.env.example
 !sellbird.yaml
+!start.sh
+!scripts/
+!scripts/render_proxy.py
 !sellbird/
 !sellbird/**
 !prompts/

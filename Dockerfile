@@ -4,57 +4,63 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
-    SELLBIRD_HOME=/app
+    SELLBIRD_HOME=/var/data/sellbird
 
-# System deps (curl needed for the Claude CLI installer)
+# System deps, gosu (for dropping privileges after chowning the Render disk),
+# and Node.js 22 LTS for the Claude Code CLI.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl ca-certificates \
+    curl ca-certificates gnupg gosu \
+    && mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+       | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" \
+       > /etc/apt/sources.list.d/nodesource.list \
+    && apt-get update && apt-get install -y --no-install-recommends nodejs \
+    && npm install -g @anthropic-ai/claude-code@latest \
+    && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
-# Python deps first (cached layer — rebuilds only when requirements change),
-# then Chromium + its system libraries in the same layer cleanup pass.
+# Python deps first (cached layer), then Playwright Chromium + system libs.
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
+RUN pip install --no-cache-dir setuptools \
+    && pip install --no-cache-dir -r requirements.txt \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/* /root/.cache
 
-# Match the checkout owner on Linux; remain non-root.
+# Runtime non-root user + persistent disk mount point.
 ARG SELLBIRD_UID=1000
 ARG SELLBIRD_GID=1000
 RUN test "$SELLBIRD_UID" -gt 0 && test "$SELLBIRD_GID" -gt 0 \
     && groupadd --gid "$SELLBIRD_GID" sellbird \
     && useradd --create-home --uid "$SELLBIRD_UID" --gid "$SELLBIRD_GID" sellbird \
-    && mkdir -p /app/data \
-    && chown -R sellbird:sellbird /app /ms-playwright
+    && mkdir -p /var/data/sellbird/data /var/data/.claude \
+    && chown -R sellbird:sellbird /app /ms-playwright /var/data
 
-# Copy project (config/prompts are typically bind-mounted over these at runtime)
+# Copy application code and editable metadata so `sellbird` CLI works and
+# `bundled_defaults()` can seed SELLBIRD_HOME on first boot.
+COPY --chown=sellbird:sellbird pyproject.toml .
+COPY --chown=sellbird:sellbird .env.example .
+COPY --chown=sellbird:sellbird sellbird.yaml .
 COPY --chown=sellbird:sellbird sellbird/ sellbird/
 COPY --chown=sellbird:sellbird prompts/ prompts/
 COPY --chown=sellbird:sellbird skills/ skills/
-COPY --chown=sellbird:sellbird sellbird.yaml .
+COPY --chown=sellbird:sellbird scripts/render_proxy.py scripts/render_proxy.py
+COPY --chown=sellbird:sellbird start.sh /app/start.sh
 
-USER sellbird
-ENV PATH="/home/sellbird/.local/bin:${PATH}"
+RUN pip install --no-cache-dir --no-build-isolation --no-deps -e . \
+    && chmod +x /app/start.sh
 
-# Claude Code CLI, installed as the runtime user so ~/.local/bin is correct.
-# Download separately so fetch failures cannot be hidden by a shell pipeline.
-# Fail the build if installation or Sellbird's CLI isolation check fails.
-RUN installer="$(mktemp)" \
-    && curl -fsSL https://claude.ai/install.sh -o "$installer" \
-    && bash "$installer" \
-    && rm "$installer" \
-    && python -c "from sellbird.claude_runtime import check_cli; print(check_cli())"
+# Verify Claude CLI is installed and supports every isolation flag Sellbird requires.
+RUN gosu sellbird claude --version \
+    && gosu sellbird python -c "from sellbird.claude_runtime import check_cli; print(check_cli())"
 
-# Healthy = the dashboard is accepting connections on its loopback port. The
-# heartbeat loop is started from the dashboard on demand, so database activity
-# is not a reliable liveness signal for the container's main process.
+EXPOSE 10000
+
 HEALTHCHECK --interval=1m --timeout=10s --start-period=1m --retries=3 \
-  CMD python -c "import socket; socket.create_connection(('127.0.0.1', 5555), timeout=5).close()"
+  CMD python -c "import os, socket; socket.create_connection(('127.0.0.1', int(os.environ.get('PORT', '10000'))), timeout=5).close()"
 
-# WebUI first: `docker run` serves the dashboard; it starts/stops the
-# heartbeat loop itself. Any arguments replace the default command, so
-# `docker compose run --rm sellbird setup` runs the setup wizard.
-ENTRYPOINT ["python", "-m", "sellbird"]
-CMD ["dashboard"]
+# Runs as root briefly in start.sh to fix /var/data ownership on Render Persistent Disks,
+# then drops privileges to `sellbird` via gosu.
+ENTRYPOINT ["/app/start.sh"]
