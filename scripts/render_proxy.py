@@ -20,7 +20,7 @@ import httpx
 import uvicorn
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 logger = logging.getLogger("sellbird.render_proxy")
@@ -42,7 +42,14 @@ _HOP_BY_HOP = frozenset({
     "upgrade",
 })
 
-_client = httpx.AsyncClient(base_url=TARGET_BASE, timeout=60.0, follow_redirects=False)
+# Disable keep-alive pooling to loopback uvicorn so Render proxy never hits
+# stale half-closed sockets (httpx.ReadError) after uvicorn's 5s keepalive timeout.
+_client = httpx.AsyncClient(
+    base_url=TARGET_BASE,
+    timeout=httpx.Timeout(connect=10.0, read=120.0, write=30.0, pool=10.0),
+    limits=httpx.Limits(max_keepalive_connections=0, max_connections=100),
+    follow_redirects=False,
+)
 
 
 def _same_external_origin(origin: str, incoming_host: str) -> bool:
@@ -75,18 +82,26 @@ async def _proxy(request: Request) -> Response:
         forward_headers.append((k, v))
 
     forward_headers.append(("host", TARGET_AUTHORITY))
+    forward_headers.append(("connection", "close"))
 
     url = request.url.path
     if request.url.query:
         url = f"{url}?{request.url.query}"
 
     body = await request.body()
-    upstream = await _client.request(
-        method=request.method,
-        url=url,
-        headers=forward_headers,
-        content=body if body else None,
-    )
+    try:
+        upstream = await _client.request(
+            method=request.method,
+            url=url,
+            headers=forward_headers,
+            content=body if body else None,
+        )
+    except httpx.RequestError as exc:
+        logger.warning("Upstream request error for %s %s: %s", request.method, url, exc)
+        return JSONResponse(
+            {"error": "upstream_unavailable", "message": "Dashboard backend temporarily unavailable."},
+            status_code=502,
+        )
 
     resp_headers = {
         k: v for k, v in upstream.headers.items()
