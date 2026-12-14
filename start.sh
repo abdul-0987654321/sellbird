@@ -58,6 +58,28 @@ if [ ! -f "${SELLBIRD_HOME}/.env" ]; then
   chmod 600 "${SELLBIRD_HOME}/.env" || true
 fi
 
+# Optional fixed dashboard token (useful on Render Free tier where restarts
+# regenerate random tokens and no Shell tab is available).
+if [ -n "${SELLBIRD_DASHBOARD_TOKEN:-}" ]; then
+  python -c "
+import os, re
+from pathlib import Path
+tok = os.environ['SELLBIRD_DASHBOARD_TOKEN'].strip()
+if not re.fullmatch(r'[A-Za-z0-9_-]{43,128}', tok):
+    raise SystemExit('[start.sh] SELLBIRD_DASHBOARD_TOKEN must be 43-128 chars of [A-Za-z0-9_-]')
+p = Path('${SELLBIRD_HOME}/data/dashboard-token')
+p.parent.mkdir(parents=True, exist_ok=True)
+if p.exists() or p.is_symlink():
+    p.unlink()
+fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+try:
+    os.fchmod(fd, 0o600)
+    os.write(fd, (tok + '\n').encode('ascii'))
+finally:
+    os.close(fd)
+"
+fi
+
 RUNNER_SUPERVISOR_PID=""
 DASHBOARD_PID=""
 PROXY_PID=""
@@ -113,8 +135,14 @@ sys.exit(1)
 "
 
 echo "[start.sh] Render proxy listening on 0.0.0.0:${PORT} -> 127.0.0.1:${DASHBOARD_PORT}"
-if [ -n "${RENDER_EXTERNAL_HOSTNAME:-}" ]; then
-  echo "[start.sh] Open https://${RENDER_EXTERNAL_HOSTNAME}/#token=<your-token> (run 'gosu sellbird sellbird dashboard --url' in Render Shell to print the token)"
+TOKEN_FILE="${SELLBIRD_HOME}/data/dashboard-token"
+if [ -f "${TOKEN_FILE}" ]; then
+  DASH_TOKEN="$(tr -d '\r\n' < "${TOKEN_FILE}")"
+  if [ -n "${RENDER_EXTERNAL_HOSTNAME:-}" ]; then
+    echo "[start.sh] Dashboard unlock URL: https://${RENDER_EXTERNAL_HOSTNAME}/#token=${DASH_TOKEN}"
+  else
+    echo "[start.sh] Dashboard token: ${DASH_TOKEN}"
+  fi
 fi
 
 python /app/scripts/render_proxy.py &
