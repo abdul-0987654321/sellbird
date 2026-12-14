@@ -9,8 +9,11 @@ list tracked with SQLite's ``PRAGMA user_version`` so existing user DBs
 upgrade cleanly in place.
 """
 
+import asyncio
 import json
+import os
 import uuid
+import weakref
 from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime, date, timedelta, timezone
@@ -714,6 +717,22 @@ _CONVERSATION_COLUMNS = frozenset({
 })
 
 
+_INIT_LOCKS: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+def _init_lock_for(db_path: str) -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    per_path = _INIT_LOCKS.setdefault(loop, {})
+    key = os.path.abspath(db_path)
+    lock = per_path.get(key)
+    if lock is None:
+        lock = asyncio.Lock()
+        per_path[key] = lock
+    return lock
+
+
 class StateManager:
     def __init__(self, db_path: str | None = None):
         if not db_path:
@@ -741,21 +760,22 @@ class StateManager:
             # A backend that owns its schema is only checked, never migrated here.
             await storage.check_schema(self.db_path)
             return
-        Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-        async with self._connect() as db:
-            # WAL is persistent in the DB file: readers (dashboard) never
-            # block the writer (agent) and vice versa.
-            await db.execute("PRAGMA journal_mode=WAL")
-            await db.execute("PRAGMA synchronous=NORMAL")
+        async with _init_lock_for(self.db_path):
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+            async with self._connect() as db:
+                # WAL is persistent in the DB file: readers (dashboard) never
+                # block the writer (agent) and vice versa.
+                await db.execute("PRAGMA journal_mode=WAL")
+                await db.execute("PRAGMA synchronous=NORMAL")
 
-            async with db.execute("PRAGMA user_version") as cursor:
-                (version,) = await cursor.fetchone()
+                async with db.execute("PRAGMA user_version") as cursor:
+                    (version,) = await cursor.fetchone()
 
-            for target, script in enumerate(MIGRATIONS, start=1):
-                if version < target:
-                    await db.executescript(script)
-                    await db.execute(f"PRAGMA user_version = {target}")
-                    await db.commit()
+                for target, script in enumerate(MIGRATIONS, start=1):
+                    if version < target:
+                        await db.executescript(script)
+                        await db.execute(f"PRAGMA user_version = {target}")
+                        await db.commit()
 
     # ── Companies ──
 
