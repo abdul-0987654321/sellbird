@@ -23,6 +23,8 @@ services:
         value: "true"
       - key: SELF_PING_INTERVAL_SECONDS
         value: "240"
+      - key: SELLBIRD_CONFIRM_SIGNALS
+        value: "free"
       # Option A: Gmail / Google Workspace OAuth
       - key: GMAIL_CLIENT_ID
         sync: false

@@ -99,6 +99,12 @@ restore_b64('SELLBIRD_LOCAL_YAML_B64', Path('${SELLBIRD_HOME}/sellbird.local.yam
 # dashboard and heartbeat processes (prevents concurrent migration races).
 python -c "import asyncio; from sellbird.state import StateManager; asyncio.run(StateManager().init_db())"
 
+# Optionally confirm signals on boot (e.g. SELLBIRD_CONFIRM_SIGNALS=free) when
+# running on an ephemeral Free-tier container.
+if [ -n "${SELLBIRD_CONFIRM_SIGNALS:-}" ]; then
+  python -m sellbird signals --confirm "${SELLBIRD_CONFIRM_SIGNALS}" || true
+fi
+
 # Optional fixed dashboard token (useful on Render Free tier where restarts
 # regenerate random tokens and no Shell tab is available).
 if [ -n "${SELLBIRD_DASHBOARD_TOKEN:-}" ]; then
