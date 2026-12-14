@@ -51,12 +51,49 @@ mkdir -p "${SELLBIRD_HOME}/data"
 # without overwriting existing files on the persistent disk.
 python -c "from pathlib import Path; from sellbird.home import bundled_defaults, seed_home; seed_home(Path('${SELLBIRD_HOME}'), bundled_defaults())"
 
-# Ensure .env exists on disk so Sellbird recognizes environment variables passed
-# via Render's Environment tab during non-interactive startup.
-if [ ! -f "${SELLBIRD_HOME}/.env" ]; then
-  : > "${SELLBIRD_HOME}/.env"
-  chmod 600 "${SELLBIRD_HOME}/.env" || true
-fi
+# Sync Render Environment variables into ${SELLBIRD_HOME}/.env so Sellbird's
+# setup checklist ("Add your keys") and CLI commands detect them automatically.
+python -c "
+import os
+from pathlib import Path
+from dotenv import set_key
+
+env_path = Path('${SELLBIRD_HOME}/.env')
+if not env_path.exists():
+    env_path.touch()
+os.chmod(env_path, 0o600)
+
+KEYS = (
+    'GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET',
+    'SMTP_HOST', 'SMTP_PORT', 'SMTP_USERNAME', 'SMTP_PASSWORD',
+    'IMAP_HOST', 'IMAP_PORT', 'IMAP_USERNAME', 'IMAP_PASSWORD',
+    'M365_CLIENT_ID', 'M365_TENANT_ID', 'INSTANTLY_API_KEY',
+    'REOON_API_KEY', 'ZEROBOUNCE_API_KEY', 'HUNTER_API_KEY',
+    'SERPER_API_KEY', 'DATAFORSEO_LOGIN', 'DATAFORSEO_PASSWORD',
+    'PRECLEARED_API_KEY', 'TRULYINBOX_API_KEY', 'TRULYINBOX_WORKSPACE_ID',
+)
+for k in KEYS:
+    v = os.environ.get(k, '').strip()
+    if v:
+        set_key(str(env_path), k, v)
+"
+
+# Optional base64-encoded secrets/config for Render Free tier (ephemeral disk).
+python -c "
+import base64, os
+from pathlib import Path
+
+def restore_b64(env_name: str, dest: Path, mode: int = 0o600) -> None:
+    raw = os.environ.get(env_name, '').strip()
+    if not raw or dest.exists():
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(base64.b64decode(raw))
+    os.chmod(dest, mode)
+
+restore_b64('GMAIL_TOKEN_B64', Path('${SELLBIRD_HOME}/data/gmail_token.json'))
+restore_b64('SELLBIRD_LOCAL_YAML_B64', Path('${SELLBIRD_HOME}/sellbird.local.yaml'))
+"
 
 # Optional fixed dashboard token (useful on Render Free tier where restarts
 # regenerate random tokens and no Shell tab is available).
