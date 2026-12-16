@@ -93,6 +93,8 @@ def restore_b64(env_name: str, dest: Path, mode: int = 0o600) -> None:
 
 restore_b64('GMAIL_TOKEN_B64', Path('${SELLBIRD_HOME}/data/gmail_token.json'))
 restore_b64('SELLBIRD_LOCAL_YAML_B64', Path('${SELLBIRD_HOME}/sellbird.local.yaml'))
+restore_b64('PRODUCT_KNOWLEDGE_B64', Path('${SELLBIRD_HOME}/skills/product_knowledge.md'))
+restore_b64('COMPETITIVE_INTEL_B64', Path('${SELLBIRD_HOME}/skills/competitive_intel.md'))
 "
 
 # Pre-initialize and migrate the SQLite schema once before starting concurrent
