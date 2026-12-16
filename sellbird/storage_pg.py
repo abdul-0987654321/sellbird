@@ -247,22 +247,57 @@ def _insert_or_replace(sql: str) -> str:
     return sql.rstrip().rstrip(";") + f" ON CONFLICT ({key}) DO UPDATE SET {updates}"
 
 
+def _split_assignments(text: str) -> list[str]:
+    """``a = 1, b = f(x, y)`` as parts, splitting only on top-level commas."""
+    parts, depth, buf = [], 0, []
+    for ch in text:
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+    if buf:
+        parts.append("".join(buf))
+    return parts
+
+
 def _qualify_upsert(sql: str) -> str:
     """In ``DO UPDATE SET col = col + 1``, the bare ``col`` on the right is
     ambiguous in Postgres. Point it at the row already there, which is what
-    SQLite means."""
+    SQLite means. The left of each ``=`` is a target column, which Postgres
+    forbids qualifying, so it is left exactly as it is."""
     m = _DO_UPDATE.search(sql)
     if not m:
         return sql
-    head, table, assignments = m.group(1), m.group(2), m.group(3)
-    for name in set(re.findall(r"([A-Za-z0-9_]+)\s*=", assignments)):
-        assignments = re.sub(
-            rf"=(\s*)(?<![.\w]){name}\b", rf"=\1{table}.{name}", assignments
-        )
-        assignments = re.sub(
-            rf"([+\-*/(,]\s*)(?<![.\w]){name}\b", rf"\1{table}.{name}", assignments
-        )
-    return sql[: m.start()] + head + assignments
+    head, table, clause = m.group(1), m.group(2), m.group(3)
+
+    assignments = _split_assignments(clause)
+    names = {
+        a.split("=", 1)[0].strip().split(".")[-1]
+        for a in assignments
+        if "=" in a
+    }
+
+    out = []
+    for assignment in assignments:
+        if "=" not in assignment:
+            out.append(assignment)
+            continue
+        target, _, value = assignment.partition("=")
+        # The target keeps its bare name; only the value is qualified.
+        for name in names:
+            value = re.sub(
+                rf"(?<![.\w]){name}\b(?!\s*\.)", f"{table}.{name}", value
+            )
+        value = value.replace(f"excluded.{table}.", "excluded.")
+        value = value.replace(f"EXCLUDED.{table}.", "EXCLUDED.")
+        out.append(f"{target.strip()} = {value.strip()}")
+
+    return sql[: m.start()] + head + ", ".join(out)
 
 
 def translate(sql: str, *, schema: bool = False) -> str:
