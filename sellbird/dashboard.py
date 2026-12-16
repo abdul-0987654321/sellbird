@@ -35,12 +35,12 @@ logger = logging.getLogger("sellbird.dashboard")
 
 from sellbird import agent_policy  # noqa: E402
 from sellbird import dashboard_auth as auth  # noqa: E402
-from sellbird.paths import PACKAGE_ROOT, PROJECT_ROOT, is_checkout  # noqa: E402
+from sellbird.paths import PACKAGE_ROOT, PROJECT_ROOT, is_checkout, db_locator  # noqa: E402
 from sellbird import storage  # noqa: E402
 from sellbird.pidfile import LOCK_FILE, loop_lock_held, pid_alive  # noqa: E402
 from sellbird.textio import read_user_text  # noqa: E402
 from sellbird.workspace_home import NotOnHosted, require_self_hosted, use_home  # noqa: E402
-DB_PATH = PROJECT_ROOT / "data" / "sellbird.db"
+DB_PATH = db_locator()
 ENV_FILE = PROJECT_ROOT / ".env"
 CONFIG_FILE = PROJECT_ROOT / "sellbird.yaml"
 PID_FILE = PROJECT_ROOT / "data" / "sellbird.pid"

@@ -26,10 +26,10 @@ from sellbird.models.prospect import Prospect
 from sellbird.models.campaign import Campaign, EmailStep  # noqa: F401 (EmailStep re-exported)
 from sellbird.models.conversation import Conversation, Message  # noqa: F401
 
-from sellbird.paths import PROJECT_ROOT
+from sellbird.paths import PROJECT_ROOT, db_locator
 from sellbird.startups import parse_funding
 
-DB_PATH = PROJECT_ROOT / "data" / "sellbird.db"
+DB_PATH = db_locator()
 
 # How long (seconds) a connection waits on a locked database before failing.
 from sellbird import deals  # noqa: E402

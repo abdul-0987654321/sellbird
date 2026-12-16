@@ -44,11 +44,19 @@ dev = [
     "pytest>=8.0,<9",
     "pytest-asyncio>=0.23,<1",
 ]
+# Postgres (Supabase) instead of a SQLite file, for hosts with no disk.
+postgres = [
+    "asyncpg>=0.29,<1",
+]
 
 [project.urls]
 Homepage = "https://github.com/ethanplusai/sellbird"
 Issues = "https://github.com/ethanplusai/sellbird/issues"
 Changelog = "https://github.com/ethanplusai/sellbird/blob/main/CHANGELOG.md"
+
+# Storage backends, found by prefix: SELLBIRD_DB="pg:sellbird" picks this one.
+[project.entry-points."sellbird.storage"]
+pg = "sellbird.storage_pg:PostgresBackend"
 
 [project.scripts]
 sellbird = "sellbird.cli:main"
