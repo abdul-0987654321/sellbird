@@ -71,11 +71,14 @@ def default_home() -> Home:
     Never imports sellbird.dashboard or sellbird.integrations.microsoft (heavy, and
     they would create import cycles); it only reads them if already loaded.
     """
-    from sellbird import paths, state
+    from sellbird import paths, state, storage
 
     dash = sys.modules.get("sellbird.dashboard")
-    db_path = Path(dash.DB_PATH if dash is not None else state.DB_PATH)
-    data_dir = db_path.parent
+    locator = dash.DB_PATH if dash is not None else state.DB_PATH
+    db_path = Path(locator)
+    # With a storage backend (Postgres) the database is not a file, so the
+    # folder for everything that sits beside it comes from paths instead.
+    data_dir = paths.data_dir() if storage.manages_schema(locator) else db_path.parent
     root = Path(dash.PROJECT_ROOT) if dash is not None else paths.PROJECT_ROOT
     env_file = Path(dash.ENV_FILE) if dash is not None else root / ".env"
     ms = sys.modules.get("sellbird.integrations.microsoft")

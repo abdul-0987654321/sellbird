@@ -35,12 +35,13 @@ logger = logging.getLogger("sellbird.dashboard")
 
 from sellbird import agent_policy  # noqa: E402
 from sellbird import dashboard_auth as auth  # noqa: E402
-from sellbird.paths import PACKAGE_ROOT, PROJECT_ROOT, is_checkout, db_locator  # noqa: E402
+from sellbird.paths import PACKAGE_ROOT, PROJECT_ROOT, data_dir, db_locator, is_checkout  # noqa: E402
 from sellbird import storage  # noqa: E402
 from sellbird.pidfile import LOCK_FILE, loop_lock_held, pid_alive  # noqa: E402
 from sellbird.textio import read_user_text  # noqa: E402
 from sellbird.workspace_home import NotOnHosted, require_self_hosted, use_home  # noqa: E402
 DB_PATH = db_locator()
+DATA_DIR = data_dir()
 ENV_FILE = PROJECT_ROOT / ".env"
 CONFIG_FILE = PROJECT_ROOT / "sellbird.yaml"
 PID_FILE = PROJECT_ROOT / "data" / "sellbird.pid"
@@ -71,7 +72,7 @@ AGENT_ACCESS_KEY = "agent_access"   # 'off' cuts the agent off; anything else is
 
 
 async def _agent_is_off() -> bool:
-    if not DB_PATH.exists():
+    if not storage.exists(DB_PATH):
         return False
     return (await _state().get_setting(AGENT_ACCESS_KEY) or "") == "off"
 
@@ -132,7 +133,7 @@ async def query_db(sql: str, params: tuple = ()) -> list[dict]:
     Never raises: a missing DB file, missing table, or malformed schema
     returns [] so no dashboard route can 500 on an empty install.
     """
-    if not DB_PATH.exists():
+    if not storage.exists(DB_PATH):
         return []
     try:
         async with storage.connect(str(DB_PATH)) as db:
@@ -1063,7 +1064,7 @@ async def add_feedback(request: Request):
         return {"success": False, "message": "Comment is required."}
     feedback_id = uuid.uuid4().hex[:12]
     try:
-        DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
         async with storage.connect(str(DB_PATH)) as db:
             # Ensure the table exists so feedback works even on a fresh install
             await db.execute(
@@ -4772,9 +4773,9 @@ def start_dashboard(host: str = "127.0.0.1", port: int = 5555):
         print("  Windows: the token file is protected by your folder's permissions,")
         print("  not POSIX file modes.\n")
     from sellbird import dashboard_instance
-    dashboard_instance.write(DB_PATH.parent, host=bind, port=port, instance=INSTANCE_ID)
+    dashboard_instance.write(DATA_DIR, host=bind, port=port, instance=INSTANCE_ID)
     try:
         uvicorn.run(app, host=bind, port=port, log_level="warning",
                     proxy_headers=False, server_header=False, date_header=False)
     finally:
-        dashboard_instance.remove(DB_PATH.parent, instance=INSTANCE_ID)
+        dashboard_instance.remove(DATA_DIR, instance=INSTANCE_ID)

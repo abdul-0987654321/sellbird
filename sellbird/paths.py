@@ -66,6 +66,13 @@ PROJECT_ROOT = resolve_home()
 DB_ENV = "SELLBIRD_DB"
 
 
+def data_dir():
+    """The folder for files that sit beside the database (tokens, logs, the
+    dashboard's instance file). Always a real path, even when the database
+    itself lives in Postgres."""
+    return PROJECT_ROOT / "data"
+
+
 def db_locator():
     """Where the database is: a SQLite path by default, or whatever
     ``SELLBIRD_DB`` names — e.g. ``pg:sellbird`` for the Postgres backend."""

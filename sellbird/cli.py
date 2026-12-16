@@ -434,7 +434,9 @@ def cmd_companies(args):
     from sellbird.register import build_register, sqlite_query, to_csv
     from sellbird.state import DB_PATH
 
-    if not DB_PATH.exists():
+    from sellbird import storage
+
+    if not storage.exists(DB_PATH):
         print("\n  No database yet: run 'sellbird discover' or 'sellbird run' first.\n")
         return
     rows = asyncio.run(build_register(sqlite_query(DB_PATH), load_config()))
