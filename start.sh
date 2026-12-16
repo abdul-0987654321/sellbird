@@ -75,7 +75,7 @@ KEYS = (
 for k in KEYS:
     v = os.environ.get(k, '').strip()
     if v:
-        set_key(str(env_path), k, v)
+        set_key(str(env_path), k, v, quote_mode='never')
 "
 
 # Optional base64-encoded secrets/config for Render Free tier (ephemeral disk).
