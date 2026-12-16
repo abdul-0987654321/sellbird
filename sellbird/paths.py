@@ -61,3 +61,15 @@ def resolve_home(env: Mapping[str, str] = os.environ, package_root: Path = PACKA
 
 
 PROJECT_ROOT = resolve_home()
+
+
+DB_ENV = "SELLBIRD_DB"
+
+
+def db_locator():
+    """Where the database is: a SQLite path by default, or whatever
+    ``SELLBIRD_DB`` names — e.g. ``pg:sellbird`` for the Postgres backend."""
+    value = os.environ.get(DB_ENV, "").strip()
+    if value:
+        return value
+    return PROJECT_ROOT / "data" / "sellbird.db"
