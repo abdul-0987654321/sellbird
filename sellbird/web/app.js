@@ -556,7 +556,7 @@ const SCREENS = {
   campaigns:     {place: 'outbound', pill: 'Campaigns'},
   discover:      {place: 'outbound', pill: 'Find businesses'},
   signals:       {place: 'outbound', pill: 'Signals', count: 'nav-signals'},
-  social:        {place: 'outbound', pill: 'Social', count: 'nav-social'},
+  social:        {place: 'outbound', parent: 'outbox'},
   leads:         {place: 'inbound', pill: 'Leads', count: 'nav-leads'},
   texts:         {place: 'inbound', pill: 'Texts', count: 'nav-texts'},
   mentions:      {place: 'inbound', pill: 'Mentions', count: 'nav-mentions'},
@@ -4166,11 +4166,9 @@ async function loadSetup() {
       : 'Everything below is what it can do for you, and what is on.'), 'Set up');
 }
 
-// Set up, in groups: get started, sending, finding people, inbound, your
-// agent, account, and everything Sellbird does. Wide: an index on the left.
+// Simplified Set up sections: get started, sending, finding people, and account.
 const SETUP_GROUPS = [
-  ['su-start', 'Get started'], ['su-sending', 'Sending'], ['su-finding', 'Finding people'], ['su-inbound', 'Inbound'],
-  ['su-agent', 'Your agent'], ['su-account', 'Account'], ['su-suite', 'Everything Sellbird does'],
+  ['su-start', 'Get started'], ['su-sending', 'Sending'], ['su-finding', 'Finding people'], ['su-account', 'Engine & Account'],
 ];
 function setupJump(id) {
   const el = document.getElementById(id);
@@ -4223,39 +4221,20 @@ function setupHtml(st, engine, mode, setup) {
       row('neveremail', 'Opt-outs and bounces', 'Everyone Sellbird will never email again, and why', '', '') + '</div>') +
     sec('su-finding', 'Finding people', '<div class="w">' +
       row('company', 'Your company', 'What you sell, who you sell to, the offer every first email ends with, your address', '', '') +
-      row('signals', 'Signals', 'Your agent suggests what marks a good prospect; you confirm which ones count',
+      row('signals', 'Signals', 'What marks a good prospect; confirm which ones count',
           sig ? (sig.confirmed ? sig.confirmed + ' on' : sig.proposed ? sig.proposed + ' to confirm' : 'None yet') : '',
           sig && sig.confirmed ? 'good' : sig && sig.proposed ? 'wait' : '') +
       row('discover', 'Find businesses', 'Where Sellbird looks for companies, what each source costs, and a search you run', '', '') + '</div>') +
-    sec('su-inbound', 'Inbound', '<div class="w">' +
-      row('leads', 'Leads from your forms', 'Send your form\'s emails to an inbox Sellbird reads; each one becomes a lead', '', '') +
-      row('mentionsetup', 'Brand mentions', 'What Sellbird watches for, and where it looks', '', '') +
-      row('texting', 'Texting and consent', 'Your own Twilio number, who said yes to texts and calls, and who must never be contacted', '', '') + '</div>') +
-    sec('su-agent', 'Your agent', '<div class="w">' +
-      row('agent', 'Connect and permissions', 'Connect ' + escHtml(agentName()) + ', what it may do, everything it did, and the switch that cuts it off', '', '') + '</div>' +
-      '<div class="cant"><p class="cant-h">What ' + escHtml(agentName()) + ' can\'t do</p>' +
-      ['Approve or send an email, a reply or a text', 'Buy anything or start a paid search', 'Turn sending back on, or turn on autopilot',
-       'Let itself back in after you cut it off'].map(x => '<div>' + LOCK_SVG + '<span>' + x + '</span></div>').join('') +
-      '<p>Those stay your clicks, here.</p></div>') +
-    sec('su-account', 'Account', '<div class="w">' +
+    sec('su-account', 'Engine & Account', '<div class="w">' +
       row('controls', 'Engine', 'Start and stop the loop that finds, writes and sends, and read its log',
           engine ? (running ? 'Running' : 'Stopped') : '', running ? 'good' : '') +
-      row('events', 'Events and webhooks', 'Send every reply, new lead, booking and stage change to the tools you already use', '', '') +
       row('activity', 'Activity', 'Every action Sellbird took, newest first', '', '') +
-      row('help', 'Help', 'How it works, where files live, and fixes for the usual problems', '', '') +
       '<div class="row"><div class="grow"><p class="t">Appearance</p><p class="s">Match your computer, or pick light or dark</p></div>' +
       '<div class="theme-switch" role="group" aria-label="Appearance">' +
         [['auto', 'Match your computer', 'monitor'], ['light', 'Light', 'sun'], ['dark', 'Dark', 'moon']].map(t =>
           '<button type="button" data-theme-opt="' + t[0] + '" onclick="setTheme(\'' + t[0] + '\')" title="' + t[1] +
-          '" aria-label="' + t[1] + '">' + icon(t[2]) + '</button>').join('') + '</div></div>' +
-      '<div class="row"><div class="grow"><a class="follow-link" href="https://x.com/sellbirdagent" target="_blank" rel="noopener" ' +
-        'title="News and updates on X">' + icon('x') + '<span>Follow @sellbirdagent for releases and the roadmap</span></a></div></div></div>') +
-    sec('su-suite', 'Everything Sellbird does', '<div class="w">' +
-      row('suite', suite ? suite.on + ' of ' + suite.total + ' parts of the suite on' : 'Every part of the suite',
-          'See every feature, what it does and what is left to switch on',
-          suite && suite.total > suite.on ? (suite.total - suite.on) + ' to go' : '', 'wait') + '</div>') +
-    '</div></div>' +
-    '<p class="ask">Your coding agent can do most of this for you. Ask it: <b>"Check my Sellbird setup and tell me what is left."</b></p>';
+          '" aria-label="' + t[1] + '">' + icon(t[2]) + '</button>').join('') + '</div></div></div>') +
+    '</div></div>';
 }
 
 const SETUP_ICONS = {company: 'company', campaigns: 'campaigns', signals: 'signals', discover: 'discover', leads: 'inboxes', mentionsetup: 'message',
@@ -5707,7 +5686,7 @@ const SIGNALS_PROMPT = 'Look at what I sell in Sellbird and suggest the signals 
 // one primary button. Shared by Today and Set up.
 function setupSteps(data) {
   if (!data || !Array.isArray(data.checks)) return null;
-  return data.checks.filter(c => c.required || c.shown);
+  return data.checks.filter(c => c.id !== 'venv' && (c.required || c.shown));
 }
 function stepActions(c, primary) {
   const main = primary ? 'btn-primary' : 'btn-secondary';
