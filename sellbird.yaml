@@ -1,19 +1,19 @@
 persona:
-  name: "Alex"
-  company: "Your Company"
-  role: "Business Development"
-  email: "alex@yourcompany.com"
-  linkedin: "linkedin.com/in/alex-yourcompany"
-  tone: "professional, consultative, confident"
+  name: "Abdul Raheem"
+  company: "Abdul Raheem — AI Automation"
+  role: "Automation Developer"
+  email: "abdulraheemq59@gmail.com"
+  linkedin: ""
+  tone: "direct, practical, no hype"
 
 product:
-  name: "Your Product"
-  description: "Describe what your product does and who it's for"
-  pricing: "Starting at $X/mo"
+  name: "Custom AI automation and chatbots"
+  description: "Custom-coded AI chatbots and automation systems in Node.js for small businesses: WhatsApp bots that answer, qualify, book and take payments; AI agents across WhatsApp, Instagram and SMS; content automation that writes and publishes posts; and the dashboards that keep the owner in control. Built as real code, not a no-code workflow, so it fits the business and carries no per-task tool fees."
+  pricing: "One-time build from $150 (chatbot) to $300 (ordering bot or AI agent); running cost $25/month hosting, or $40/month with support, down to $33/month on a year"
   key_benefits:
-    - "Benefit 1"
-    - "Benefit 2"
-    - "Benefit 3"
+    - "Replies to every customer in seconds, day or night, so no enquiry is lost"
+    - "Runs on the business's own WhatsApp number with no per-message charges"
+    - "Every lead, order and payment lands in one dashboard the owner controls"
   objection_responses:
     "too expensive": "I understand budget is important. Most of our clients see ROI within 30 days..."
     "already have a solution": "That makes sense. Curious — what's the one thing you wish it did better?"
@@ -29,16 +29,29 @@ product:
 
 icp:
   industries:
-    - "SaaS"
-    - "Marketing Agency"
-  company_size: "10-200 employees"
+    - "aesthetic clinic"
+    - "dental clinic"
+    - "beauty salon"
+    - "real estate agency"
+    - "digital agency"
+    - "cleaning company"
+    - "home remodeling"
+    - "fitness studio"
+    - "coaching"
+    - "ecommerce"
+  company_size: "2-50 employees"
   titles:
-    - "VP Marketing"
-    - "Head of Growth"
-    - "CMO"
-    - "Director of Marketing"
+    - "Owner"
+    - "Founder"
+    - "CEO"
+    - "Managing Director"
   geography:
-    - "United States"
+    - "London, UK"
+    - "Manchester, UK"
+    - "Dubai, UAE"
+    - "Zurich, Switzerland"
+    - "Berlin, Germany"
+    - "Miami, FL"
   # Roles that signal a company is in-market RIGHT NOW (a company hiring a
   # "Head of Growth" is shopping for growth tooling). Used for careers-page
   # scanning and job-board discovery. Empty = fall back to titles above.
@@ -48,7 +61,7 @@ channels:
   email:
     enabled: true
     provider: "gmail"          # gmail (recommended) | microsoft | smtp | instantly
-    max_daily_sends: 50
+    max_daily_sends: 10
     require_approval: true      # native: review in Outbox; Instantly: sending held
     # link_domains: ["mainsite.com"]   # your own sites besides the sending
     #                                  # domain and booking link; on autopilot,
@@ -107,7 +120,7 @@ usage:
   quiet_hours:
     start: "22:00"
     end: "07:00"
-    timezone: "America/New_York"
+    timezone: "Europe/London"
 
 # Optional: check each new recipient with Precleared (precleared.dev) before
 # the first cold email: may cold marketing email go to this address under the
